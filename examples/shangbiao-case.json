@@ -1,0 +1,33 @@
+{
+  "case_id": "shangbiao-synthetic-001",
+  "title": "商标近似",
+  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "facts": {
+    "synthetic": true,
+    "scenario": "合成样例：商标近似；仅用于建仓与契约测试，不代表真实业务记录",
+    "matter": "合成合同/事项",
+    "clauses": [
+      {
+        "id": "C-01",
+        "text": "合成条款原文"
+      }
+    ],
+    "timeline": [
+      {
+        "date": "2026-11-01",
+        "event": "合成事件"
+      }
+    ],
+    "jurisdiction": "示例地区，需按真实适用法域复核"
+  },
+  "sources": [
+    {
+      "name": "商标近似合成样例",
+      "version": "2026-12-10",
+      "note": "synthetic fixture"
+    }
+  ],
+  "user_preferences": [
+    "待阶段 B 由用户输入补充"
+  ]
+}
