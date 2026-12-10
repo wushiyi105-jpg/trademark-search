@@ -1,4 +1,4 @@
-"""FastAPI entry point for shangbiao."""
+"""FastAPI entry point for trademark_search."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from shangbiao import __version__
-from shangbiao.domain.engine import CaseValidationError, build_draft
+from trademark_search import __version__
+from trademark_search.domain.engine import CaseValidationError, build_draft
 
 app = FastAPI(title="商标近似", version=__version__)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))

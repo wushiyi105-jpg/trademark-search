@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m shangbiao intake --input examples/shangbiao-case.json --out draft.json
-uvicorn shangbiao.iface.web:app --reload
+python -m trademark_search intake --input examples/trademark-search-case.json --out draft.json
+uvicorn trademark_search.iface.web:app --reload
 ```
 
 ## Author

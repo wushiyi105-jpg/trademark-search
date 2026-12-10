@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "shangbiao"
+name = "trademark_search"
 version = "0.1.0"
 description = "商标近似：算法判近似+模型判混淆，双引擎"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-shangbiao = "shangbiao.iface.cli:app"
+trademark_search = "trademark_search.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["shangbiao"]
+packages = ["trademark_search"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["shangbiao"]
+known-first-party = ["trademark_search"]
