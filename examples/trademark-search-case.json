@@ -1,33 +1,143 @@
 {
   "case_id": "trademark-search-synthetic-001",
-  "title": "商标近似",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "“云栖小筑”餐饮住宿商标近似复核",
+  "context": "合成样例：申请人在第 43 类申请“云栖小筑”，算法检索返回 6 件候选，需模型结合商品语义判断混淆可能性。仅用于建仓、测试与演示，不代表真实检索结果。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：商标近似；仅用于建仓与契约测试，不代表真实业务记录",
-    "matter": "合成合同/事项",
-    "clauses": [
+    "applicant": {
+      "name": "成都云栖小筑餐饮管理有限公司（合成）",
+      "region": "四川成都"
+    },
+    "query": {
+      "mark_id": "TM-Q-001",
+      "name": "云栖小筑",
+      "pinyin": "yun qi xiao zhu",
+      "meaning": "云雾缭绕的小屋，寓意安静居住与慢生活餐饮空间",
+      "mark_type": "文字",
+      "classes": [43],
+      "goods": [
+        {"class_no": 43, "group": "4301", "name": "餐馆"},
+        {"class_no": 43, "group": "4301", "name": "住所代理（旅馆、供膳寄宿处）"}
+      ],
+      "filing_date": "2026-11-20",
+      "reputation": {
+        "known": true,
+        "note": "申请人在成都经营两家同名门店，本地有一定知名度（合成材料）"
+      }
+    },
+    "candidates": [
       {
-        "id": "C-01",
-        "text": "合成条款原文"
+        "mark_id": "TM-C-101",
+        "name": "云栖小築",
+        "pinyin": "yun qi xiao zhu",
+        "meaning": "云雾缭绕的小屋，寓意安静居住与慢生活餐饮空间",
+        "mark_type": "文字",
+        "status": "registered",
+        "owner": "杭州云栖小築酒店管理有限公司（合成）",
+        "reg_no": "40218877",
+        "filing_date": "2019-05-08",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4301", "name": "餐馆"},
+          {"class_no": 43, "group": "4301", "name": "旅馆"}
+        ]
+      },
+      {
+        "mark_id": "TM-C-102",
+        "name": "云溪小筑",
+        "pinyin": "yun xi xiao zhu",
+        "meaning": "云雾缭绕的小屋，寓意安静居住与慢生活山野民宿",
+        "mark_type": "文字",
+        "status": "pending",
+        "owner": "雅安云溪民宿有限公司（合成）",
+        "reg_no": null,
+        "filing_date": "2025-09-12",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4301", "name": "咖啡馆"},
+          {"class_no": 43, "group": "4306", "name": "备办宴席"}
+        ]
+      },
+      {
+        "mark_id": "TM-C-103",
+        "name": "云端小筑",
+        "pinyin": "yun duan xiao zhu",
+        "meaning": "云端的小屋，寓意高海拔安静居住与观景空间",
+        "mark_type": "文字",
+        "status": "registered",
+        "owner": "丽江云端客栈有限公司（合成）",
+        "reg_no": "38810022",
+        "filing_date": "2018-03-19",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4301", "name": "快餐馆"}
+        ]
+      },
+      {
+        "mark_id": "TM-C-104",
+        "name": "云栖竹居",
+        "pinyin": "yun qi zhu ju",
+        "meaning": "竹林中的小屋，寓意安静居住与慢生活空间",
+        "mark_type": "文字",
+        "status": "pending",
+        "owner": "安吉竹居文旅有限公司（合成）",
+        "reg_no": null,
+        "filing_date": "2026-01-06",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4302", "name": "旅游房屋出租"}
+        ]
+      },
+      {
+        "mark_id": "TM-C-105",
+        "name": "云熙小筑",
+        "pinyin": "yun xi xiao zhu",
+        "meaning": "和煦阳光里的小屋，寓意安静居住与轻食空间",
+        "mark_type": "文字",
+        "status": "dead",
+        "owner": "重庆云熙餐饮有限公司（合成）",
+        "reg_no": "31009916",
+        "filing_date": "2014-07-21",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4301", "name": "餐厅"}
+        ]
+      },
+      {
+        "mark_id": "TM-C-106",
+        "name": "YUNQI LODGE",
+        "pinyin": "yun qi luo ji",
+        "meaning": "云栖旅馆",
+        "mark_type": "字母",
+        "status": "registered",
+        "owner": "Yunqi Lodge Hospitality Pte. Ltd.（合成）",
+        "reg_no": "29914403",
+        "filing_date": "2017-11-02",
+        "classes": [43],
+        "goods": [
+          {"class_no": 43, "group": "4301", "name": "旅馆"}
+        ]
       }
     ],
-    "timeline": [
+    "confusion_evidence": [
       {
-        "date": "2026-11-01",
-        "event": "合成事件"
+        "evidence_id": "EV-01",
+        "date": "2026-10-18",
+        "kind": "投诉",
+        "note": "合成材料：消费者在外卖平台把两家门店评价混为一谈，出现一星差评误投"
       }
-    ],
-    "jurisdiction": "示例地区，需按真实适用法域复核"
+    ]
   },
   "sources": [
     {
-      "name": "商标近似合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "name": "尼斯分类表（第 12 版）",
+      "version": "2026-01",
+      "note": "类号与类名对照；类似群以输入数据为准"
+    },
+    {
+      "name": "商标审查审理指南（合成摘录）",
+      "version": "2025-06",
+      "note": "仅摘录近似判定口径，用于样例说明"
     }
-  ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
   ]
 }

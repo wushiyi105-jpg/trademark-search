@@ -3,36 +3,284 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>商标近似</title>
+  <title>商标近似 · 近似候选复核对照</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
-    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
-           padding: 6px 12px; font-size: 13px; }
-    h1 { margin: 16px 0 8px; font-size: 32px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
-    .grid { display: grid; gap: 14px; margin-top: 24px; }
-    .item { border-top: 1px solid #e8edf5; padding-top: 14px; }
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px 20px 48px;
+      font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f6f7f9; color: #1f2328; line-height: 1.6;
+    }
+    header { max-width: 1180px; margin: 0 auto 20px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    .sub { color: #57606a; font-size: 13px; }
+    .grid { display: grid; gap: 16px; max-width: 1180px; margin: 0 auto; }
+    section {
+      background: #fff; border: 1px solid #d8dee4; border-radius: 10px; padding: 16px 18px;
+    }
+    section h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; }
+    .step { display: inline-flex; width: 22px; height: 22px; border-radius: 50%;
+      background: #1f6feb; color: #fff; font-size: 12px; align-items: center; justify-content: center; }
+    button {
+      font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid #1f6feb;
+      background: #1f6feb; color: #fff; cursor: pointer;
+    }
+    button.ghost { background: #fff; color: #1f6feb; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input[type=file] { font: inherit; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .muted { color: #57606a; font-size: 13px; }
+    .conclusion { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #eef4ff; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { border: 1px solid #d8dee4; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f3f5; font-weight: 600; }
+    .level-高 { color: #b42318; font-weight: 600; }
+    .level-中 { color: #9a6700; font-weight: 600; }
+    .level-低 { color: #1a7f37; font-weight: 600; }
+    textarea { width: 100%; min-height: 54px; font: inherit; padding: 6px; border-radius: 6px;
+      border: 1px solid #d8dee4; }
+    pre { background: #f6f8fa; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; }
+    .scroll { overflow-x: auto; }
+    #log { font-size: 12px; color: #57606a; margin-top: 8px; min-height: 18px; }
+    @media (max-width: 720px) {
+      body { padding: 16px 12px 32px; }
+      section { padding: 12px; }
+      table { font-size: 12px; }
+    }
   </style>
 </head>
 <body>
-<main>
-  <section class="card">
-    <span class="tag">A · 原创骨架，模型路径待实现</span>
-    <h1>商标近似</h1>
-    <p>算法判近似+模型判混淆，双引擎。</p>
-    <div class="grid">
-      <div class="item"><strong>核心模型任务</strong><p>对算法近似候选结合商品语义分析混淆依据</p></div>
-      <div class="item"><strong>正式产物</strong><p>近似候选复核对照</p></div>
-      <div class="item"><strong>当前接口</strong>
-        <p><code>POST /intake</code> 输入案例 JSON，返回 <code>model_pending</code> 草稿；
-        CLI 使用 <code>python -m trademark_search intake</code>。</p></div>
+<header>
+  <h1>商标近似 · 近似候选复核对照</h1>
+  <div class="sub">
+    双引擎：程序算音/形/义相似度与尼斯分类关系（{{ difference }}）；运行时模型只判断混淆可能性并给应对建议。
+    模型任务：{{ model_task }}。版本 {{ version }}。
+  </div>
+</header>
+
+<div class="grid">
+  <section>
+    <h2><span class="step">1</span>载入检索材料</h2>
+    <div class="row">
+      <button id="load-sample" class="ghost">载入合成样例</button>
+      <input id="file" type="file" accept="application/json">
+      <span class="muted" id="model-status">模型状态检查中…</span>
     </div>
+    <div id="case-summary" class="muted" style="margin-top:10px">尚未载入材料。</div>
   </section>
-</main>
+
+  <section>
+    <h2><span class="step">2</span>算定硬事实并生成复核对照</h2>
+    <div class="row">
+      <button id="review">生成复核对照</button>
+      <span class="muted">程序先算分数与分档，模型只判混淆；未配置模型会直接失败，不会伪造结果。</span>
+    </div>
+    <div id="conclusion" class="conclusion" hidden></div>
+    <div id="overview" class="scroll" style="margin-top:12px"></div>
+    <div id="requirements" class="scroll" style="margin-top:12px"></div>
+    <div id="candidates" class="scroll" style="margin-top:12px"></div>
+    <div id="notes" style="margin-top:12px"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span>改写建议、确认并保存</h2>
+    <div id="recs" class="muted">生成复核对照后可在此逐条改写建议理由（只改措辞，动作与等级不可改）。</div>
+    <div class="row" style="margin-top:10px">
+      <button id="apply-edits" class="ghost" disabled>应用改写</button>
+      <button id="confirm" disabled>确认并保存</button>
+      <button id="export-md" class="ghost" disabled>导出 Markdown</button>
+      <button id="export-json" class="ghost" disabled>导出 JSON</button>
+    </div>
+    <div id="log"></div>
+    <pre id="md" hidden></pre>
+  </section>
+</div>
+
+<script>
+const state = { case: null, bundle: null };
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (value) => (value === null || value === undefined ? "—" : (typeof value === "number" ? value.toFixed(1) : value));
+
+function log(text) { $("log").textContent = text; }
+
+async function jsonFetch(url, options) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (err) { data = text; }
+  if (!response.ok) {
+    const detail = data && data.detail ? data.detail : text;
+    throw new Error(`${response.status} ${detail}`);
+  }
+  return data;
+}
+
+function renderCase() {
+  const facts = state.case.facts;
+  const q = facts.query;
+  const goods = (q.goods || []).map((g) => `${g.name}（${g.class_no}/${g.group || "—"}）`).join("、");
+  $("case-summary").innerHTML =
+    `申请标识：<b>${esc(q.name)}</b>｜拼音 ${esc(q.pinyin || "—")}｜类别 ${q.classes.join("、")}<br>` +
+    `指定商品：${esc(goods || "未填写")}<br>候选 ${facts.candidates.length} 件，来源 ${state.case.sources.length} 项。`;
+}
+
+async function loadSample() {
+  state.case = await jsonFetch("/api/sample");
+  state.bundle = null;
+  renderCase();
+  log("已载入合成样例。");
+}
+
+function renderBundle(bundle) {
+  state.bundle = bundle;
+  const hard = bundle.hard_facts;
+  const model = bundle.model;
+  const m = bundle.metrics;
+  $("conclusion").hidden = false;
+  $("conclusion").innerHTML = `<b>程序结论：</b>${esc(bundle.conclusion.text)}<br>` +
+    `<span class="muted">复核编号 ${esc(bundle.review_id)}｜候选 ${m.candidates_total} 件｜达到阈值 ${m.flagged_total} 件｜` +
+    `驳回风险 ${m.blocking_total} 件｜要件覆盖 ${m.requirements_covered}/${m.requirements_total}</span>`;
+  $("overview").innerHTML = `<table><tr><th>指标</th><th>值</th></tr>` +
+    [["最高综合近似度", fmt(m.top_composite)], ["申请类别", hard.query.class_titles],
+     ["模型请求次数", model.http_requests], ["改写次数", bundle.edit_count]]
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") + `</table>`;
+  $("requirements").innerHTML = `<table><tr><th>要件</th><th>内容</th><th>覆盖</th></tr>` +
+    hard.requirements.map((r) => `<tr><td>${esc(r.req_id)}</td><td>${esc(r.name)}</td>` +
+      `<td>${r.covered ? "已具备" : "缺失"}</td></tr>`).join("") + `</table>`;
+
+  const notes = Object.fromEntries(model.confusion_notes.map((n) => [n.candidate_id, n]));
+  const recs = Object.fromEntries(model.recommendations.map((r) => [r.candidate_id, r]));
+  $("candidates").innerHTML = `<table><tr><th>候选</th><th>标识</th><th>状态</th><th>音</th><th>形</th><th>义</th>` +
+    `<th>综合</th><th>分档</th><th>分类关系</th><th>混淆</th><th>建议</th></tr>` +
+    hard.candidates.map((c) => {
+      const note = notes[c.candidate_id];
+      const rec = recs[c.candidate_id];
+      return `<tr><td>${esc(c.candidate_id)}</td><td>${esc(c.name)}</td><td>${esc(c.status_label)}</td>` +
+        `<td>${fmt(c.scores.sound)}</td><td>${fmt(c.scores.form)}</td><td>${fmt(c.scores.meaning)}</td>` +
+        `<td>${fmt(c.scores.composite)}</td><td>${esc(c.band_label)}</td><td>${esc(c.class_relation)}</td>` +
+        `<td class="level-${note ? esc(note.level) : ""}">${note ? esc(note.level) : "未复核"}</td>` +
+        `<td>${rec ? esc(rec.action) : "—"}</td></tr>`;
+    }).join("") + `</table>`;
+
+  $("notes").innerHTML = `<div class="muted" style="margin-bottom:6px">模型摘要：${esc(model.summary)}</div>` +
+    model.confusion_notes.map((n) => {
+      const c = hard.candidates.find((item) => item.candidate_id === n.candidate_id);
+      return `<div style="margin:10px 0"><b>${esc(n.candidate_id)} · ${esc(c ? c.name : "")}｜混淆可能性 ${esc(n.level)}</b><br>` +
+        `<span class="muted">判断依据：</span>${esc(n.basis)}<br>` +
+        `<span class="muted">商品语义：</span>${esc(n.goods_analysis)}</div>`;
+    }).join("");
+
+  $("recs").innerHTML = model.recommendations.map((r) =>
+    `<div style="margin:8px 0"><b>${esc(r.candidate_id)} · ${esc(r.name)}｜${esc(r.action)}｜混淆 ${esc(r.level)}</b>` +
+    `<textarea data-cid="${esc(r.candidate_id)}">${esc(r.rationale)}</textarea></div>`).join("") +
+    `<div class="muted">话术：${model.wordings.map((w) => `${esc(w.channel)}`).join("、")}</div>`;
+
+  $("apply-edits").disabled = false;
+  $("confirm").disabled = false;
+  $("export-md").disabled = false;
+  $("export-json").disabled = false;
+}
+
+async function runReview() {
+  if (!state.case) { log("请先载入材料。"); return; }
+  log("正在调用运行时模型…");
+  $("review").disabled = true;
+  try {
+    const bundle = await jsonFetch("/api/review", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ case: state.case }),
+    });
+    renderBundle(bundle);
+    log(`复核完成：${bundle.review_id}`);
+  } catch (err) {
+    log(`失败：${err.message}`);
+  } finally {
+    $("review").disabled = false;
+  }
+}
+
+async function applyEdits() {
+  if (!state.bundle) { log("请先生成复核对照。"); return; }
+  const edits = {};
+  document.querySelectorAll("#recs textarea").forEach((node) => {
+    const cid = node.getAttribute("data-cid");
+    const original = state.bundle.model.recommendations.find((r) => r.candidate_id === cid);
+    if (original && node.value.trim() !== original.rationale) { edits[cid] = node.value.trim(); }
+  });
+  if (!Object.keys(edits).length) { log("没有实际改动。"); return; }
+  try {
+    const bundle = await jsonFetch("/api/review/edit", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle: state.bundle, edits }),
+    });
+    renderBundle(bundle);
+    log(`已应用 ${Object.keys(edits).length} 条改写并通过门禁。`);
+  } catch (err) {
+    log(`改写被拒绝：${err.message}`);
+  }
+}
+
+async function confirmBundle() {
+  if (!state.bundle) { log("请先生成复核对照。"); return; }
+  try {
+    const bundle = await jsonFetch("/api/confirm", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle: state.bundle }),
+    });
+    state.bundle = bundle;
+    log(`已确认并保存：${bundle.review_id}`);
+  } catch (err) {
+    log(`确认失败：${err.message}`);
+  }
+}
+
+async function exportMd() {
+  if (!state.bundle) { return; }
+  const response = await fetch("/export.md", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ bundle: state.bundle }),
+  });
+  const text = await response.text();
+  $("md").hidden = false;
+  $("md").textContent = text;
+  log(`已生成 Markdown（${text.length} 字符）。`);
+}
+
+function exportJson() {
+  if (!state.bundle) { return; }
+  const blob = new Blob([JSON.stringify(state.bundle, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `trademark-review-${state.bundle.review_id}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  log("已导出 JSON。");
+}
+
+$("load-sample").addEventListener("click", () => loadSample().catch((err) => log(err.message)));
+$("file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) { return; }
+  try {
+    state.case = JSON.parse(await file.text());
+    state.bundle = null;
+    renderCase();
+    log("已载入本地材料。");
+  } catch (err) { log(`材料不是合法 JSON：${err.message}`); }
+});
+$("review").addEventListener("click", runReview);
+$("apply-edits").addEventListener("click", applyEdits);
+$("confirm").addEventListener("click", confirmBundle);
+$("export-md").addEventListener("click", () => exportMd().catch((err) => log(err.message)));
+$("export-json").addEventListener("click", exportJson);
+
+fetch("/api/model-status").then((r) => r.json()).then((data) => {
+  $("model-status").textContent = data.configured
+    ? `运行时模型：${data.model}（已配置）`
+    : "运行时模型：未配置（生成复核会直接失败）";
+}).catch(() => { $("model-status").textContent = "模型状态未知"; });
+</script>
 </body>
 </html>

@@ -26,6 +26,9 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test
+        env:
+          TRADEMARK_SEARCH_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          TRADEMARK_SEARCH_DB: ${{ github.workspace }}/pytest.db
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
         if: always()
@@ -34,3 +37,57 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Wheel external install and CLI smoke
+        run: |
+          python -m pip wheel . --no-deps -w dist
+          python -m venv /tmp/trademark-search-wheel
+          /tmp/trademark-search-wheel/bin/pip install dist/*.whl
+          TRADEMARK_SEARCH_DB=/tmp/trademark-wheel.db \
+            /tmp/trademark-search-wheel/bin/trademark_search intake \
+            --input examples/trademark-search-case.json --out /tmp/trademark-facts.json
+          grep -q '"flagged_total": 5' /tmp/trademark-facts.json
+          TRADEMARK_SEARCH_DB=/tmp/trademark-wheel.db \
+            /tmp/trademark-search-wheel/bin/trademark_search doctor
+      - name: Unconfigured model must fail loudly
+        run: |
+          if env -u LLM_BASE_URL -u LLM_MODEL -u LLM_API_KEY \
+            TRADEMARK_SEARCH_DB=/tmp/trademark-wheel.db \
+            /tmp/trademark-search-wheel/bin/trademark_search review \
+            --input examples/trademark-search-case.json --out /tmp/trademark-bundle.json; then
+            echo "review must fail when the runtime model is not configured"
+            exit 1
+          fi
+          test ! -f /tmp/trademark-bundle.json
+      - name: Web startup smoke
+        run: |
+          TRADEMARK_SEARCH_DB=/tmp/trademark-web.db \
+            /tmp/trademark-search-wheel/bin/uvicorn trademark_search.iface.web:app \
+            --host 127.0.0.1 --port 8772 > /tmp/trademark-web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8772/healthz > /tmp/trademark-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"status":"ok"' /tmp/trademark-health.json
+          curl -fsS http://127.0.0.1:8772/api/sample > /tmp/trademark-sample.json
+          grep -q '"synthetic":true' /tmp/trademark-sample.json
+          curl -fsS -X POST http://127.0.0.1:8772/api/intake \
+            -H 'Content-Type: application/json' \
+            --data-binary @examples/trademark-search-case.json > /tmp/trademark-api.json
+          grep -q '"status":"model_pending"' /tmp/trademark-api.json
+          grep -q '"flagged_total":5' /tmp/trademark-api.json
+          curl -fsS http://127.0.0.1:8772/api/model-status > /tmp/trademark-model.json
+          grep -q '"configured":false' /tmp/trademark-model.json
+          curl -fsS http://127.0.0.1:8772/ > /tmp/trademark-index.html
+          grep -q '近似候选复核对照' /tmp/trademark-index.html
+          grep -q '确认并保存' /tmp/trademark-index.html
+          curl -fsS -X POST http://127.0.0.1:8772/api/review \
+            -H 'Content-Type: application/json' \
+            --data-binary @examples/trademark-search-case.json -o /dev/null -w '%{http_code}' \
+            | grep -q '503'

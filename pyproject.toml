@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "trademark_search"
-version = "0.1.0"
+version = "0.2.0"
 description = "商标近似：算法判近似+模型判混淆，双引擎"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Xiaomi" }]
+authors = [{ name = "小米", email = "17612850106@example.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -30,6 +30,10 @@ trademark_search = "trademark_search.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["trademark_search"]
+force-include = { "examples" = "examples" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
