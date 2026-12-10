@@ -13,9 +13,11 @@ from trademark_search.domain.engine import (
     apply_recommendation_edits,
     confirm_bundle,
     export_markdown,
+    get_review,
     review_case,
 )
 from trademark_search.domain.model import ModelOutputError
+from trademark_search.domain.store import count_reviews
 from trademark_search.iface.cli import app as cli_app
 from trademark_search.iface.web import app as web_app
 
@@ -82,6 +84,18 @@ def test_edit_with_forbidden_phrase_is_rejected(bundle: dict[str, Any]) -> None:
             bundle,
             {"C-02": "按此改写即可保证注册成功，后续无需再比对其他候选，直接提交即可。"},
         )
+
+
+def test_edit_is_retrievable_by_new_id(bundle: dict[str, Any]) -> None:
+    edited = apply_recommendation_edits(
+        bundle,
+        {"C-03": "改：先按餐馆与旅馆两类收缩申请范围，再核对是否存在共存空间后决定是否申请。"},
+    )
+    stored = get_review(edited["review_id"])
+    assert stored is not None, "改写后的复核必须能按新编号读回"
+    assert stored["edit_count"] == 1
+    assert stored["review_id"] == edited["review_id"]
+    assert count_reviews() == 1
 
 
 def test_edit_of_unknown_candidate_is_rejected(bundle: dict[str, Any]) -> None:

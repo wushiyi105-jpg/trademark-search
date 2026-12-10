@@ -40,12 +40,23 @@ def connect() -> sqlite3.Connection:
 
 
 def save_review(bundle: dict[str, Any]) -> None:
+    """Insert, or replace the previous version of the same case+input.
+
+    A confirmed edit produces a new review_id for the same input digest, so the row has to
+    follow the newest validated payload; otherwise the edited bundle could not be read back.
+    """
     with closing(connect()) as connection:
         connection.execute(
             "INSERT INTO reviews (review_id, case_id, input_sha256, hard_facts_sha256,"
             " final_output_sha256, status, payload, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT (case_id, input_sha256) DO NOTHING",
+            " ON CONFLICT (case_id, input_sha256) DO UPDATE SET"
+            " review_id = excluded.review_id,"
+            " hard_facts_sha256 = excluded.hard_facts_sha256,"
+            " final_output_sha256 = excluded.final_output_sha256,"
+            " status = excluded.status,"
+            " payload = excluded.payload,"
+            " created_at = excluded.created_at",
             (
                 bundle["review_id"],
                 bundle["case_id"],
