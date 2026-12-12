@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero small">
+  <p class="eyebrow">{{ bundle.review_id }}</p>
+  <h1>{{ bundle.hard_facts.title }}</h1>
+  <p class="lead">{{ bundle.hard_facts.conclusion.text }}</p>
+  <p class="muted">状态 {{ bundle.status }} · 候选 {{ bundle.hard_fact_summary.candidates_total }} · 阻断 {{ bundle.hard_fact_summary.blocking_total }} · 最高综合分 {{ bundle.hard_fact_summary.top_composite }}</p>
+  <div class="actions"><a class="btn" href="/api/reviews/{{ bundle.review_id }}/export.md">导出 Markdown</a><a class="btn" href="/api/reviews/{{ bundle.review_id }}/export.json">导出 JSON</a></div>
+</section>
+<section class="panel"><h2>混淆判断</h2>
+{% for note in bundle.model.confusion_notes %}
+<article class="finding"><h3>{{ note.candidate_id }} · {{ note.level }}</h3><p><strong>依据：</strong>{{ note.basis }}</p><p><strong>商品分析：</strong>{{ note.goods_analysis }}</p></article>
+{% else %}<p class="muted">暂无模型判断。</p>{% endfor %}
+</section>
+<section class="panel"><h2>应对建议</h2>
+<ul>{% for rec in bundle.model.recommendations %}<li><strong>{{ rec.candidate_id }} · {{ rec.action }}</strong>：{{ rec.rationale }}</li>{% else %}<li class="muted">暂无建议。</li>{% endfor %}</ul>
+</section>
+<section class="panel"><h2>沟通措辞</h2>
+<ul>{% for item in bundle.model.wordings %}<li><strong>{{ item.channel }}</strong>：{{ item.text }}</li>{% else %}<li class="muted">暂无措辞。</li>{% endfor %}</ul>
+</section>
+<section class="panel"><h2>摘要</h2><p>{{ bundle.model.summary }}</p></section>
+<section class="panel"><h2>门禁与摘要</h2>
+<table class="stack"><tbody>
+<tr><td>输入 SHA</td><td class="mono">{{ bundle.input_sha256 }}</td></tr>
+<tr><td>硬事实 SHA</td><td class="mono">{{ bundle.hard_facts_sha256 }}</td></tr>
+<tr><td>最终输出 SHA</td><td class="mono">{{ bundle.final_output_sha256 }}</td></tr>
+<tr><td>模型输出 SHA</td><td class="mono">{{ bundle.model_run.output_sha256 }}</td></tr>
+<tr><td>规划步骤</td><td>{{ bundle.plan.summary.step_count }} 步 / 工具 {{ bundle.plan.summary.tool_calls }} 次</td></tr>
+</tbody></table>
+</section>
+{% if bundle.explanation %}<section class="panel"><h2>规划解释</h2><pre>{{ bundle.explanation }}</pre></section>{% endif %}
+{% endblock %}

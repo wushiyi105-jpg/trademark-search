@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <p class="eyebrow">商标近似复核</p>
+  <h1>算法判近似，模型判混淆，结论可复核</h1>
+  <p class="lead">程序算定音/形/义相似度、尼斯分类关系、分档与阻断候选；运行时模型必须先查候选、分类与证据，再写混淆判断、应对建议与沟通措辞。</p>
+  <div class="actions"><a class="btn primary" href="/app">打开工作台</a><a class="btn" href="/assistant">看模型对照</a><span class="muted">确认并保存前需通过门禁。</span></div>
+</section>
+<section class="panel">
+  <h2>四能力落位</h2>
+  <table class="stack">
+    <thead><tr><th>能力</th><th>谁做</th><th>产物</th></tr></thead>
+    <tbody>
+      <tr><td>判断</td><td>程序基线 + 模型解释</td><td>候选分档与混淆等级</td></tr>
+      <tr><td>解释</td><td>运行时模型</td><td>逐候选混淆依据</td></tr>
+      <tr><td>生成</td><td>运行时模型</td><td>应对建议与沟通措辞</td></tr>
+      <tr><td>规划</td><td>运行时模型</td><td>tool-or-final，最多 5 步</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

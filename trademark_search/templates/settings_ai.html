@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero small"><h1>模型设置（BYOK）</h1><p class="muted">填 OpenAI 兼容地址与模型，密钥只在本机加密落库；公司统一网关可用环境变量注入。</p></section>
+<section class="panel">
+<form id="settings-form">
+<label>Base URL<input name="base_url" placeholder="https://api.example.com/v1" required></label>
+<label>模型<input name="model" placeholder="gpt-4.1-mini" required></label>
+<label>API Key<input name="api_key" type="password" placeholder="sk-... 留空保持现有密钥"></label>
+<div class="actions"><button class="btn primary" type="submit">保存</button><button class="btn" type="button" id="probe">连通测试</button><button class="btn danger" type="button" id="clear">清除密钥</button><span class="muted" id="settings-msg"></span></div>
+</form>
+<table class="stack" id="settings-view"><tbody></tbody></table>
+</section>
+{% endblock %}

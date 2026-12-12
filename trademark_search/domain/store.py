@@ -94,3 +94,12 @@ def count_reviews() -> int:
     with closing(connect()) as connection:
         row = connection.execute("SELECT COUNT(*) FROM reviews").fetchone()
     return int(row[0]) if row else 0
+
+
+def list_reviews(limit: int = 50) -> list[dict[str, Any]]:
+    with closing(connect()) as connection:
+        rows = connection.execute(
+            "SELECT payload FROM reviews ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [json.loads(row[0]) for row in rows]
+

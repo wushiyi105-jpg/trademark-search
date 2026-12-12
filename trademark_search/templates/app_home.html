@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero small">
+  <h1>复核工作台</h1>
+  <p class="muted">载入样例，查看算法候选、阻断与覆盖，再让模型先查证据后写判断。</p>
+</section>
+<div class="actions">
+  <button class="btn primary" id="load-sample">载入样例</button>
+  <button class="btn" id="run-agent">让模型复核</button>
+  <a class="btn" href="/settings/ai">模型设置</a>
+</div>
+<div class="kpis" id="kpis"></div>
+<section class="panel"><h2>复核候选</h2><div id="candidates"></div></section>
+<section class="panel"><h2>模型输出</h2><div id="model-out" class="muted">尚未调用模型。</div></section>
+<div id="plan" class="panel hidden"><h2>规划轨迹</h2><pre id="plan-pre"></pre></div>
+{% endblock %}

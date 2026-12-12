@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero small"><h1>模型对照</h1><p class="muted">同一个样例：一边是算法基线，一边是模型先查只读工具后的判断。</p></section>
+<div class="actions"><button class="btn primary" id="run-compare">运行对照</button><span class="muted" id="status">准备就绪</span></div>
+<div class="grid2">
+  <section class="panel"><h2>算法基线</h2><div id="baseline" class="muted">尚未载入。</div></section>
+  <section class="panel"><h2>模型复核</h2><div id="agent" class="muted">尚未运行。</div></section>
+</div>
+<section class="panel hidden" id="trace-panel"><h2>规划轨迹</h2><pre id="trace"></pre></section>
+{% endblock %}

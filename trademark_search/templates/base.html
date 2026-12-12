@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }} · {{ version }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">商标近似复核</a>
+  <nav><a href="/app">工作台</a><a href="/records">复核库</a><a href="/assistant">模型对照</a><a href="/settings/ai">模型设置</a><a href="/help">帮助</a></nav>
+</header>
+<main class="wrap">{% block body %}{% endblock %}</main>
+<footer class="foot">合成样例 · 不构成法律意见 · v{{ version }}</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

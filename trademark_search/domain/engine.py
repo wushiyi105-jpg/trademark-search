@@ -20,11 +20,22 @@ from trademark_search.domain.model import (
     ModelCallError,
     ModelNotConfigured,
     ModelOutputError,
+    chat_json,
+    planner_messages,
+    resolve_config,
     run_model,
     validate_recommendation_edits,
 )
+from trademark_search.domain.plan import (
+    PlanError,
+    explain_trace,
+    plan_summary,
+    run_plan,
+    validate_plan,
+)
 from trademark_search.domain.render import render_markdown
 from trademark_search.domain.spec import ARTIFACT_KIND, MODEL_TASK
+from trademark_search.domain.tools import TOOL_STEP_LIMIT, TOOL_VERSION, ToolRegistry
 
 __all__ = [
     "ARTIFACT_KIND",
@@ -93,6 +104,7 @@ def _bundle(
         ),
         "final_output_sha256": final,
         "hard_facts": hard,
+        "hard_fact_summary": draft["hard_fact_summary"],
         "model": model_view,
         "conclusion": hard["conclusion"],
         "metrics": hard["metrics"],
@@ -158,8 +170,133 @@ def apply_recommendation_edits(
     return new_bundle
 
 
+
+def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]:
+    """运行时模型先查只读工具，再写混淆判断与应对建议。"""
+    import copy
+    import uuid
+
+    draft = build_draft(case)
+    model_name = "synthetic"
+    if decide is None:
+        config = resolve_config()
+        model_name = config["model"]
+
+        def decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
+            return chat_json(planner_messages(draft, state), config=config)
+
+    review, trace = run_plan(draft, case, decide)
+    summary = plan_summary(trace)
+    summary["output_sha256"] = digest(review)
+    capabilities = {
+        "judgement": {
+            "where": "confusion_notes 覆盖全部复核候选，level 在程序允许区间",
+            "evidence": "candidates + flagged + scores",
+        },
+        "explanation": {
+            "where": "explanation 逐步说明查了什么、看到什么",
+            "step_count": len(trace),
+        },
+        "generation": {
+            "where": "summary + confusion_notes + recommendations + wordings 中文成文",
+            "points": len(review["recommendations"]),
+            "channels": sorted({item["channel"] for item in review["wordings"]}),
+        },
+        "planning": {
+            "where": "run_plan 的 tool-or-final 协议",
+            "tool_version": TOOL_VERSION,
+            "step_limit": TOOL_STEP_LIMIT,
+            "tool_calls": summary["tool_calls"],
+        },
+    }
+    probe_state = {"step": 1, "tools": ToolRegistry(draft, case).describe(), "trace": []}
+    model_run = {
+        "run_id": str(uuid.uuid4()),
+        "provider": "openai-compatible",
+        "model": model_name,
+        "host": "127.0.0.1",
+        "temperature": 0,
+        "response_format": "json_object",
+        "created_at": _now(),
+        "request_sha256": digest(planner_messages(draft, probe_state)),
+        "output_sha256": summary["output_sha256"],
+        "status": "validated",
+        "decisions": len(trace),
+    }
+    payload = {
+        "summary": review["summary"],
+        "confusion_notes": review["confusion_notes"],
+        "recommendations": review["recommendations"],
+        "wordings": review["wordings"],
+        "http_requests": 1,
+    }
+    bundle = _bundle(draft, payload, 0)
+    bundle.update(
+        {
+            "stage": "agent",
+            "status": "review_ready",
+            "explanation": explain_trace(trace),
+            "plan": {"trace": trace, "summary": summary},
+            "capabilities": capabilities,
+            "model_run": model_run,
+            "notice": (
+                "这是待确认的混淆判断与应对建议；措辞可按代理口径微调，"
+                "仍需通过候选覆盖、等级区间、行动与数字门禁后才能确认保存。"
+            ),
+        }
+    )
+    from trademark_search.domain.store import save_review
+
+    save_review(bundle)
+    return copy.deepcopy(bundle)
+
+
 def confirm_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     """Verify all four digests, then mark the bundle confirmed."""
+    plan_doc = bundle.get("plan")
+    if bundle.get("stage") == "agent":
+        if not isinstance(plan_doc, dict) or not isinstance(plan_doc.get("trace"), list):
+            raise ModelOutputError("agent bundle must carry plan.trace")
+        try:
+            validate_plan(
+                plan_doc["trace"],
+                {
+                    "summary": bundle["model"]["summary"],
+                    "confusion_notes": [
+                        {
+                            "candidate_id": note["candidate_id"],
+                            "level": note["level"],
+                            "basis": note["basis"],
+                            "goods_analysis": note["goods_analysis"],
+                        }
+                        for note in bundle["model"]["confusion_notes"]
+                    ],
+                    "recommendations": [
+                        {
+                            "candidate_id": rec["candidate_id"],
+                            "action": rec["action"],
+                            "rationale": rec["rationale"],
+                        }
+                        for rec in bundle["model"]["recommendations"]
+                    ],
+                    "wordings": bundle["model"]["wordings"],
+                },
+                bundle["hard_facts"],
+            )
+        except PlanError as exc:
+            raise ModelOutputError(f"plan validation failed: {exc}") from exc
+        registry = ToolRegistry(bundle, {})
+        for step in plan_doc["trace"]:
+            if not isinstance(step, dict) or step.get("action") != "tool" or not step.get("ok"):
+                continue
+            try:
+                replayed = registry.call(step["tool"], step["args"])
+            except Exception as exc:  # noqa: BLE001
+                raise ModelOutputError(f"plan tool replay failed: {exc}") from exc
+            if replayed["observation_sha256"] != step.get("observation_sha256"):
+                raise ModelOutputError(
+                    "plan observation_sha256 does not match replayed tool result"
+                )
     recomputed_input = bundle["input_sha256"]
     recomputed_hard = digest(bundle["hard_facts"])
     recomputed_model = digest(

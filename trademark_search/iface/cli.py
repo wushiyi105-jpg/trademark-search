@@ -22,6 +22,7 @@ from trademark_search.domain.engine import (
     load_bundle,
     load_case,
     review_case,
+    run_agent_review,
 )
 
 app = typer.Typer(help="商标近似：算法判近似 + 模型判混淆，双引擎")
@@ -89,6 +90,31 @@ def review(
     console.print(f"结论：{bundle['conclusion']['text']}")
     count = len(bundle["model"]["recommendations"])
     console.print(f"复核编号：{bundle['review_id']}｜建议 {count} 条")
+
+
+@app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    out: Annotated[Path, typer.Option("--out", "-o", dir_okay=False)],
+) -> None:
+    """Run the runtime agent: read-only tools first, then confusion judgement."""
+    try:
+        bundle = run_agent_review(load_case(input_path))
+    except CaseValidationError as exc:
+        _fail(f"输入无效：{exc}", 2)
+    except ModelNotConfigured as exc:
+        _fail(f"未配置运行时模型：{exc}", 3)
+    except ModelCallError as exc:
+        _fail(f"模型调用失败：{exc}", 4)
+    except ModelOutputError as exc:
+        _fail(f"模型输出不合规：{exc}", 5)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(export_json(bundle), encoding="utf-8")
+    console.print(f"[green]复核完成：{out}[/green]")
+    console.print(
+        f"复核编号：{bundle['review_id']}｜步骤 {bundle['plan']['summary']['steps']}"
+        f"｜工具 {bundle['plan']['summary']['tool_calls']}"
+    )
 
 
 @app.command()

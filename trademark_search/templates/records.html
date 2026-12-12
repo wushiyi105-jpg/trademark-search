@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero small"><h1>复核库</h1><p class="muted">共 {{ total }} 条；点开查看候选判断、建议与 SHA。</p></section>
+<table class="stack">
+<thead><tr><th>复核编号</th><th>状态</th><th>候选 / 阻断</th><th>结论</th><th>时间</th></tr></thead>
+<tbody>
+{% for item in items %}
+<tr>
+  <td><a href="/records/{{ item.review_id }}">{{ item.review_id }}</a></td>
+  <td>{{ item.status }}</td>
+  <td>{{ item.get('hard_fact_summary', {}).get('candidates_total', item.get('metrics', {}).get('candidates_total', '-')) }} / {{ item.get('hard_fact_summary', {}).get('blocking_total', item.get('metrics', {}).get('blocking_total', '-')) }}</td>
+  <td>{{ item.get('hard_fact_summary', {}).get('conclusion', item.get('conclusion', '-')) }}</td>
+  <td class="muted">{{ item.created_at }}</td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="muted">还没有记录，先去工作台载入样例。</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

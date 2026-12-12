@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -29,6 +31,9 @@ _GOODS_SPLIT = re.compile(r"[、，,;；\s/]+")
 
 class ModelNotConfigured(RuntimeError):
     """Raised when the runtime model endpoint is not configured."""
+
+
+ModelConfigError = ModelNotConfigured
 
 
 class ModelCallError(RuntimeError):
@@ -388,3 +393,149 @@ def validate_recommendation_edits(
     returned["raw_text"] = payload.get("raw_text")
     returned["http_requests"] = payload.get("http_requests", 1)
     return returned
+
+
+PLANNER_SYSTEM = (
+    "你是商标近似复核的规划器。每轮只输出一个 JSON 决策："
+    '{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"} 或 '
+    '{"action":"final","output":{...},"reason":"为什么可收口"}。'
+    "工具只返回程序已算定的音形义分数、分档、类别关系与结论，不得改写数字或分档。"
+    "最多 5 轮；final 前必须至少成功调用一次工具。"
+    "final 必须只有 summary、confusion_notes、recommendations、wordings："
+    "confusion_notes 每个复核候选一条（candidate_id、level、basis、goods_analysis），"
+    "recommendations 每个复核候选一条（candidate_id、action、rationale），"
+    "wordings 3-6 条（channel、text）。数字逐字来自事实，只输出 JSON。"
+)
+
+
+def _endpoint(base_url: str) -> str:
+    base = base_url.rstrip("/")
+    return base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+
+
+def chat_json(
+    messages: list[dict[str, str]],
+    *,
+    config: dict[str, str] | None = None,
+    retries: int = 0,
+) -> dict[str, Any]:
+    config = config or model_config()
+    payload = {
+        "model": config["model"],
+        "messages": messages,
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+    }
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if config["api_key"]:
+        headers["Authorization"] = f"Bearer {config['api_key']}"
+    endpoint = _endpoint(config["base_url"])
+    attempts = retries + 1
+    for attempt in range(attempts):
+        request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+        try:
+            timeout = float(config.get("timeout", "30"))
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read()
+            break
+        except urllib.error.HTTPError as exc:
+            raise ModelCallError(f"模型接口返回 HTTP 错误：{exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt + 1 >= attempts:
+                raise ModelCallError(f"模型接口网络错误：{exc}") from exc
+            time.sleep(0.5 * (attempt + 1))
+    try:
+        envelope = json.loads(raw.decode("utf-8"))
+        content = envelope["choices"][0]["message"]["content"]
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+        raise ModelCallError("模型响应外壳不合法") from exc
+    if not isinstance(content, str):
+        raise ModelCallError("模型消息体必须是 JSON 字符串")
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise ModelOutputError(f"模型输出不是合法 JSON：{exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ModelOutputError("模型输出必须是 JSON 对象")
+    return parsed
+
+
+def probe_model() -> dict[str, Any]:
+    config = model_config()
+    started = time.monotonic()
+    try:
+        chat_json(
+            [{"role": "user", "content": "只回复 {\"status\":\"ok\"} 的 JSON。"}],
+            config=config,
+        )
+    except (ModelCallError, ModelOutputError) as exc:
+        return {"status": "failed", "detail": str(exc), "model": config["model"]}
+    return {
+        "status": "ok",
+        "model": config["model"],
+        "host": urllib.parse.urlparse(config["base_url"]).netloc,
+        "elapsed_ms": int((time.monotonic() - started) * 1000),
+    }
+
+
+def _trace_view(trace: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    view = []
+    for item in trace[-4:]:
+        observation = item.get("observation")
+        if isinstance(observation, dict):
+            text = json.dumps(observation, ensure_ascii=False, separators=(",", ":"))
+            if len(text) > 1600:
+                observation = {"truncated": text[:1600]}
+        view.append(
+            {
+                "step": item.get("step"),
+                "action": item.get("action"),
+                "tool": item.get("tool"),
+                "args": item.get("args"),
+                "reason": item.get("reason"),
+                "ok": item.get("ok"),
+                "error": item.get("error"),
+                "observation": observation,
+                "observation_sha256": item.get("observation_sha256"),
+            }
+        )
+    return view
+
+
+def planner_messages(draft: dict[str, Any], state: dict[str, Any]) -> list[dict[str, str]]:
+    facts = draft["hard_facts"]
+    payload = {
+        "task": draft["model_task"],
+        "artifact_kind": draft["artifact_kind"],
+        "query": facts["query"],
+        "metrics": facts["metrics"],
+        "conclusion": facts["conclusion"],
+        "flagged": [
+            {
+                "candidate_id": row["candidate_id"],
+                "name": row["name"],
+                "band": row["band"],
+                "level_min": row["level_min"],
+                "level_max": row["level_max"],
+            }
+            for row in facts["flagged"]
+        ],
+        "step": state["step"],
+        "tools": state["tools"],
+        "trace": _trace_view(state["trace"]),
+    }
+    return [
+        {"role": "system", "content": PLANNER_SYSTEM},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))},
+    ]
+
+
+def resolve_config() -> dict[str, str]:
+    from trademark_search.domain.ai_settings import apply_env
+
+    apply_env()
+    cfg = model_config()
+    if not cfg:
+        raise ModelNotConfigured("runtime model is not configured")
+    return {**cfg, "timeout": "60"}
