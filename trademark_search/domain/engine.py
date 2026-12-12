@@ -293,6 +293,8 @@ def confirm_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
                 replayed = registry.call(step["tool"], step["args"])
             except Exception as exc:  # noqa: BLE001
                 raise ModelOutputError(f"plan tool replay failed: {exc}") from exc
+            if replayed["observation"] != step.get("observation"):
+                raise ModelOutputError("plan observation content does not match replayed result")
             if replayed["observation_sha256"] != step.get("observation_sha256"):
                 raise ModelOutputError(
                     "plan observation_sha256 does not match replayed tool result"
