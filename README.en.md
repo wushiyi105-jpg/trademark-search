@@ -62,4 +62,4 @@ Web routes: `/`, `/api/sample`, `/api/model-status`, `POST /api/intake`, `POST /
 
 ## Author
 
-Arabella Windsor (Arabella Windsor) - GitHub @wuArabella Windsor105-jpg - BeatrizHeinbach@outlook.com
+Arabella Windsor (Arabella Windsor) - GitHub @wushiyi105-jpg - BeatrizHeinbach@outlook.com
