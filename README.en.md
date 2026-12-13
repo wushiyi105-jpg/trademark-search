@@ -62,4 +62,4 @@ Web routes: `/`, `/api/sample`, `/api/model-status`, `POST /api/intake`, `POST /
 
 ## Author
 
-Xiaomi (小米) - GitHub @wushiyi105-jpg - 17612850106
+Arabella Windsor (Arabella Windsor) - GitHub @wuArabella Windsor105-jpg - BeatrizHeinbach@outlook.com

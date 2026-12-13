@@ -81,4 +81,4 @@ tests/          契约、算法、门禁与流程测试
 
 ## 作者
 
-小米 · GitHub @wushiyi105-jpg · 17612850106
+Arabella Windsor · GitHub @wuArabella Windsor105-jpg · BeatrizHeinbach@outlook.com
