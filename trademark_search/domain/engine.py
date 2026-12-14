@@ -363,14 +363,15 @@ def apply_recommendation_edits(
                 "after": after[candidate_id],
             }
         )
+    final_review = _apply_edit_log(_review_view(original), log, draft["hard_facts"])
     patched = copy.deepcopy(bundle)
-    patched["review"] = _review_view(updated)
-    patched["model"] = _model_view(updated, int(model_output.get("http_requests", 1)))
+    patched["review"] = _review_view(final_review)
+    patched["model"] = _model_view(final_review, int(model_output.get("http_requests", 1)))
     patched["edited"] = True
     patched["edit_count"] = len(log)
     patched["edit_log"] = log
     final = _final_digest(
-        draft["hard_facts"], _model_view(updated, int(model_output.get("http_requests", 1)))
+        draft["hard_facts"], _model_view(final_review, int(model_output.get("http_requests", 1)))
     )
     patched["final_output_sha256"] = final
     patched["review_id"] = final[:16]
@@ -380,7 +381,7 @@ def apply_recommendation_edits(
     }
     patched["status"] = "validated" if bundle.get("stage") == "base" else "review_ready"
     store.save_review(patched)
-    write_evidence(patched, updated)
+    write_evidence(patched, final_review)
     return patched
 
 
