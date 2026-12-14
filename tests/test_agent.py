@@ -7,9 +7,13 @@ import fixture_model
 import pytest
 from fastapi.testclient import TestClient
 
-from trademark_search.domain.engine import build_draft, confirm_bundle, run_agent_review
+from trademark_search.domain.engine import (
+    CaseValidationError,
+    build_draft,
+    confirm_bundle,
+    run_agent_review,
+)
 from trademark_search.domain.facts import model_input
-from trademark_search.domain.model import ModelOutputError
 from trademark_search.domain.plan import PlanError
 from trademark_search.iface.web import app
 
@@ -62,8 +66,8 @@ def test_agent_rejects_final_before_tool(sample_case: dict[str, Any]) -> None:
 def test_confirm_rejects_tampered_observation(sample_case: dict[str, Any]) -> None:
     bundle = run_agent_review(sample_case, decide=_decide_factory(sample_case))
     bundle["plan"]["trace"][0]["observation"]["candidates_total"] = 99
-    with pytest.raises(ModelOutputError):
-        confirm_bundle(bundle)
+    with pytest.raises(CaseValidationError):
+        confirm_bundle(sample_case, bundle)
 
 
 def test_pages_render(sample_case: dict[str, Any]) -> None:

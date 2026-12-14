@@ -28,6 +28,7 @@ jobs:
       - name: Test
         env:
           TRADEMARK_SEARCH_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          TRADEMARK_SEARCH_EVIDENCE_DIR: ${{ github.workspace }}/test-evidence
           TRADEMARK_SEARCH_DB: ${{ github.workspace }}/pytest.db
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
@@ -43,6 +44,13 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.python-version }}
+          path: test-evidence
           if-no-files-found: warn
       - name: Wheel external install and CLI smoke
         run: |

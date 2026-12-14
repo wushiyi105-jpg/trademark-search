@@ -6,8 +6,8 @@
 ## 阶段
 
 阶段 B 完成（基础自检）：程序算硬事实 → 运行时模型一次调用 → 七类门禁 → 确认 → 导出。
-阶段 C 完成（v0.4.0）：运行时模型真实参与规划、判断、解释与生成；七个页面；
-BYOK 模型设置；确认时重放工具观测并核对 SHA；故障注入与导出齐备。
+阶段 C 完成（v0.4.1）：运行时模型真实参与规划、判断、解释与生成；七个页面；
+BYOK 每次调用即时解析配置；确认时从原始 case 重建输入、绑定模型原稿与轨迹并重放工具观测；双合法稿、编辑日志与逐文件字节证据齐备。
 
 ## 它解决什么
 
@@ -51,7 +51,7 @@ uvicorn trademark_search.iface.web:app --port 8770
 - CLI 六命令：`intake` / `review(--edits)` / `confirm` / `show` / `export` / `doctor`；
   退出码 2 输入无效、3 未配置模型、4 调用失败、5 输出不合规。
 - Web：`/`、`/api/sample`、`/api/model-status`、`POST /api/intake`、`POST /api/review`（503/502/422）、
-  `POST /api/review/edit`、`POST /api/confirm`、`GET /api/reviews/{id}`、`POST /export.md`、
+  `POST /api/review/edit`、`POST /api/confirm`（需 `case` 与 `bundle`）、`GET /api/reviews/{id}`、`POST /export.md`、
   `POST /export.json`、`/healthz`；三步工作台：载入材料 → 生成复核对照 → 改写建议并确认导出。
 - 存储：SQLite，`UNIQUE(case_id, input_sha256)` 保证同案同输入幂等；路径由 `TRADEMARK_SEARCH_DB` 指定。
 

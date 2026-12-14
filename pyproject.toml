@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "trademark_search"
-version = "0.4.0"
+version = "0.4.1"
 description = "商标近似：算法判近似+模型判混淆，双引擎"
 readme = "README.md"
 requires-python = ">=3.10"

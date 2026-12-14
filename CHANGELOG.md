@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 - 2026-12-14
+
+- TS-R1：确认时从原始 case 重建 draft，核对输入/硬事实/draft/派生字段；模型原稿与轨迹严格绑定，
+  重放成功与失败工具步骤，唯一末步 final 必须来自原模型稿；合法建议编辑保留原稿与编辑日志。
+- TS-R2：base、Agent、设置页与探测统一每次即时 `effective_config`；外部非空环境变量优先，
+  清除应用 Key 不再继续旧 Bearer，也不误删外部 Key。
+- TS-R3：新增双合法模型稿、实际 Agent 交换、工具失败恢复、合法编辑与导出证据；
+  逐文件原始字节 SHA/尺寸 manifest，单字节改动可检出。
+- 新增 `tests/test_hardening.py`、`tests/test_settings.py`、`tests/test_evidence.py`。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：运行时模型先调用 7 个只读工具，再输出混淆判断、建议与措辞。

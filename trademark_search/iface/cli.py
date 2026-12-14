@@ -125,7 +125,10 @@ def confirm(
     """Verify the four digests and mark the bundle confirmed."""
     try:
         loaded = load_bundle(bundle)
-        confirmed = confirm_bundle(loaded)
+        case = loaded.get("case")
+        if not isinstance(case, dict):
+            _fail("bundle 缺少原始 case，不能重建输入", 5)
+        confirmed = confirm_bundle(case, loaded)
     except (CaseValidationError, ModelOutputError, OSError, json.JSONDecodeError) as exc:
         _fail(f"无法确认：{exc}", 5)
     out.parent.mkdir(parents=True, exist_ok=True)

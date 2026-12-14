@@ -227,7 +227,7 @@ async function confirmBundle() {
   try {
     const bundle = await jsonFetch("/api/confirm", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bundle: state.bundle }),
+      body: JSON.stringify({ case: state.case, bundle: state.bundle }),
     });
     state.bundle = bundle;
     log(`已确认并保存：${bundle.review_id}`);

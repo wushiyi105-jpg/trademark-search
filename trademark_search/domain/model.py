@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 import urllib.error
@@ -44,13 +43,31 @@ class ModelOutputError(ValueError):
     """Raised when model output violates a gate."""
 
 
-def model_config() -> dict[str, str] | None:
-    base = (os.environ.get("LLM_BASE_URL") or "").strip()
-    model = (os.environ.get("LLM_MODEL") or "").strip()
-    key = (os.environ.get("LLM_API_KEY") or "").strip()
-    if not (base and model and key):
+def model_config() -> dict[str, Any] | None:
+    """Resolve the effective config on every call; never cache or inject globals."""
+    from trademark_search.domain.ai_settings import effective_config
+
+    try:
+        return effective_config()
+    except ModelConfigError:
         return None
-    return {"base_url": base.rstrip("/"), "model": model, "api_key": key}
+
+
+def _request_body(payload: dict[str, Any], model: str) -> dict[str, Any]:
+    return {
+        "model": model,
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ],
+    }
+
+
+def base_request_sha256(draft: dict[str, Any], model: str) -> str:
+    from trademark_search.domain.facts import digest
+
+    return digest(_request_body(model_input(draft), model))
 
 
 def _endpoint(base_url: str) -> str:
@@ -59,29 +76,22 @@ def _endpoint(base_url: str) -> str:
     return f"{base_url}/chat/completions"
 
 
-def call_model(payload: dict[str, Any], config: dict[str, str], timeout: float = 60.0) -> str:
+def call_model(payload: dict[str, Any], config: dict[str, Any], timeout: float = 60.0) -> str:
     body = json.dumps(
-        {
-            "model": config["model"],
-            "temperature": 0,
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ],
-        },
+        _request_body(payload, config["model"]),
         ensure_ascii=False,
     ).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if config.get("api_key"):
+        headers["Authorization"] = f"Bearer {config['api_key']}"
     request = urllib.request.Request(
         _endpoint(config["base_url"]),
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {config['api_key']}",
-        },
+        headers=headers,
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=float(timeout)) as response:
             raw = response.read().decode("utf-8")
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ModelCallError(f"runtime model call failed: {exc}") from exc
@@ -320,14 +330,14 @@ def validate_model_output(hard: dict[str, Any], payload: dict[str, Any]) -> dict
     }
 
 
-def run_model(draft: dict[str, Any], config: dict[str, str] | None = None) -> dict[str, Any]:
+def run_model(draft: dict[str, Any], config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Call the runtime model once and return the gate-checked payload."""
     cfg = config or model_config()
     if cfg is None:
         raise ModelNotConfigured(
             "runtime model is not configured: set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY"
         )
-    content = call_model(model_input(draft), cfg)
+    content = call_model(model_input(draft), cfg, timeout=float(cfg.get("timeout", "60")))
     payload = parse_payload(content)
     checked = validate_model_output(draft["hard_facts"], payload)
     checked["raw_text"] = content
@@ -461,8 +471,8 @@ def chat_json(
     return parsed
 
 
-def probe_model() -> dict[str, Any]:
-    config = model_config()
+def probe_model(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    config = config or model_config()
     started = time.monotonic()
     try:
         chat_json(
@@ -531,11 +541,9 @@ def planner_messages(draft: dict[str, Any], state: dict[str, Any]) -> list[dict[
     ]
 
 
-def resolve_config() -> dict[str, str]:
-    from trademark_search.domain.ai_settings import apply_env
-
-    apply_env()
+def resolve_config() -> dict[str, Any]:
+    """Return the effective config resolved at call time (no global env injection)."""
     cfg = model_config()
     if not cfg:
         raise ModelNotConfigured("runtime model is not configured")
-    return {**cfg, "timeout": "60"}
+    return cfg

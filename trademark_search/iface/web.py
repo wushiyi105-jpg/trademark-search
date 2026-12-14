@@ -273,12 +273,16 @@ def review_edit(payload: dict[str, Any] = JSON_BODY) -> dict[str, Any]:
 
 @app.post("/api/confirm")
 def confirm(payload: dict[str, Any] = JSON_BODY) -> dict[str, Any]:
-    bundle = payload.get("bundle", payload)
-    if not isinstance(bundle, dict):
-        raise HTTPException(status_code=422, detail="bundle 必须是对象")
+    case = payload.get("case")
+    bundle = payload.get("bundle") or payload
+    if not isinstance(case, dict) or not isinstance(bundle, dict):
+        raise HTTPException(status_code=422, detail="需要 case 与 bundle 对象")
     try:
-        return confirm_bundle(bundle)
-    except ModelOutputError as exc:
+        edits = payload.get("edits") if isinstance(payload.get("edits"), dict) else {}
+        if bundle.get("status") in {"reviewed", "review_ready", "validated"} and edits:
+            bundle = apply_recommendation_edits(bundle, {str(k): str(v) for k, v in edits.items()})
+        return confirm_bundle(case, bundle)
+    except (ModelOutputError, CaseValidationError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

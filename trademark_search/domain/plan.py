@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from collections.abc import Callable
 from typing import Any
 
-from trademark_search.domain.model import ModelOutputError, validate_model_output
+from trademark_search.domain.facts import digest
+from trademark_search.domain.model import (
+    ModelOutputError,
+    planner_messages,
+    validate_model_output,
+)
 from trademark_search.domain.tools import (
     TOOL_STEP_LIMIT,
     TOOL_VERSION,
@@ -15,6 +21,45 @@ from trademark_search.domain.tools import (
 )
 
 ActionCallback = Callable[[dict[str, Any], list[dict[str, Any]]], dict[str, Any]]
+
+TRACE_KEYS = {
+    "step",
+    "action",
+    "tool",
+    "args",
+    "reason",
+    "ok",
+    "observation",
+    "observation_sha256",
+    "error",
+    "output",
+}
+
+
+def _bare_output(payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "summary": payload["summary"],
+        "confusion_notes": [
+            {
+                "candidate_id": item["candidate_id"],
+                "level": item["level"],
+                "basis": item["basis"],
+                "goods_analysis": item["goods_analysis"],
+            }
+            for item in payload["confusion_notes"]
+        ],
+        "recommendations": [
+            {
+                "candidate_id": item["candidate_id"],
+                "action": item["action"],
+                "rationale": item["rationale"],
+            }
+            for item in payload["recommendations"]
+        ],
+        "wordings": [
+            {"channel": item["channel"], "text": item["text"]} for item in payload["wordings"]
+        ],
+    }
 
 
 class PlanError(ValueError):
@@ -34,17 +79,19 @@ def _step_record(
     observation: dict[str, Any] | None = None,
     error: str = "",
     observation_sha256: str = "",
+    output: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "step": index,
         "action": action,
         "tool": payload.get("tool"),
-        "args": payload.get("args", {}),
+        "args": copy.deepcopy(payload.get("args", {})),
         "reason": payload.get("reason", ""),
         "ok": ok,
-        "observation": observation,
+        "observation": copy.deepcopy(observation),
         "observation_sha256": observation_sha256,
         "error": error,
+        "output": copy.deepcopy(output),
     }
 
 
@@ -62,12 +109,16 @@ def _decision(step: Any, index: int) -> dict[str, Any]:
             raise PlanError(f"step {index} tool keys must be exactly {sorted(expected)}")
         if not isinstance(step["reason"], str) or not step["reason"].strip():
             raise PlanError(f"step {index} reason must be a non-empty string")
+        if not isinstance(step["args"], dict):
+            raise PlanError(f"step {index} args must be an object")
     else:
         expected = {"action", "output", "reason"}
         extra = [key for key in step if key not in expected]
         missing = [key for key in expected if key not in step]
         if missing or extra:
             raise PlanError(f"step {index} final keys must be exactly {sorted(expected)}")
+        if not isinstance(step["reason"], str) or not step["reason"].strip():
+            raise PlanError(f"step {index} reason must be a non-empty string")
     return step
 
 
@@ -117,35 +168,112 @@ def run_plan(
         except ModelOutputError as exc:
             trace.append(_step_record(index, "final", step, ok=False, error=str(exc)))
             raise PlanError(f"final output rejected: {exc}") from exc
-        trace.append(_step_record(index, "final", step, ok=True))
+        trace.append(_step_record(index, "final", step, ok=True, output=_bare_output(checked)))
         return checked, trace
     raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final")
 
 
-def validate_plan(trace: Any, output: Any, draft: dict[str, Any]) -> list[dict[str, Any]]:
+def _validate_step_shape(step: Any, index: int) -> dict[str, Any]:
+    if not isinstance(step, dict):
+        raise PlanError(f"trace step {index} must be an object")
+    extra = [key for key in step if key not in TRACE_KEYS]
+    missing = [key for key in TRACE_KEYS if key not in step]
+    if extra or missing:
+        raise PlanError(f"trace step {index} keys must be exactly {sorted(TRACE_KEYS)}")
+    if step["step"] != index:
+        raise PlanError(f"trace step {index} number must be {index}")
+    if step["action"] not in {"tool", "final"}:
+        raise PlanError(f"trace step {index} action must be tool or final")
+    if not isinstance(step["reason"], str) or not step["reason"].strip():
+        raise PlanError(f"trace step {index} reason must be a non-empty string")
+    if not isinstance(step["ok"], bool):
+        raise PlanError(f"trace step {index} ok must be a boolean")
+    return step
+
+
+def validate_plan(
+    trace: Any,
+    output: Any,
+    draft: dict[str, Any],
+    case: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Replay every step and bind the stored trace to the confirmed review."""
     if not isinstance(trace, list) or not trace:
         raise PlanError("plan trace must be a non-empty array")
-    if not isinstance(output, dict):
-        raise PlanError("plan output must be an object")
-    facts = draft.get("hard_facts", draft)
-    checked_output = validate_model_output(facts, output)
-    last = trace[-1]
-    if not isinstance(last, dict) or last.get("action") != "final" or last.get("ok") is not True:
-        raise PlanError("plan must end with a successful final step")
-    tool_steps = [
-        item
-        for item in trace
-        if isinstance(item, dict) and item.get("action") == "tool" and item.get("ok")
-    ]
-    if not tool_steps:
-        raise PlanError("plan must contain at least one successful tool call")
-    for item in tool_steps:
-        if not isinstance(item.get("observation_sha256"), str) or not item["observation_sha256"]:
-            raise PlanError("tool step must carry observation_sha256")
-        if not isinstance(item.get("observation"), dict):
-            raise PlanError("tool step must carry an observation object")
     if len(trace) > TOOL_STEP_LIMIT:
         raise PlanError(f"plan trace exceeds {TOOL_STEP_LIMIT} steps")
+    if not isinstance(output, dict):
+        raise PlanError("plan output must be an object")
+    checked_output = validate_model_output(draft["hard_facts"], output)
+    registry = ToolRegistry(draft, case or {})
+    final_count = 0
+    success_tools = 0
+    for index, raw_step in enumerate(trace, start=1):
+        step = _validate_step_shape(raw_step, index)
+        if step["action"] == "tool":
+            if final_count:
+                raise PlanError("tool step after final")
+            if not isinstance(step["tool"], str) or not step["tool"].strip():
+                raise PlanError(f"trace step {index} tool must be a non-empty string")
+            if not isinstance(step["args"], dict):
+                raise PlanError(f"trace step {index} args must be an object")
+            if step["output"] is not None:
+                raise PlanError(f"trace step {index} tool output must be null")
+            if step["ok"]:
+                success_tools += 1
+                observation = step["observation"]
+                if not isinstance(observation, dict):
+                    raise PlanError(f"trace step {index} success observation must be an object")
+                value = step["observation_sha256"]
+                if not isinstance(value, str) or not value:
+                    raise PlanError(f"trace step {index} must carry observation_sha256")
+                if digest(observation) != value:
+                    raise PlanError(f"trace step {index} observation_sha256 mismatch")
+                if step["error"] != "":
+                    raise PlanError(f"trace step {index} success must not carry error")
+                try:
+                    replayed = registry.call(step["tool"], step["args"])
+                except Exception as exc:  # noqa: BLE001
+                    raise PlanError(f"trace step {index} replay failed: {exc}") from exc
+                if replayed["observation"] != observation:
+                    raise PlanError(f"trace step {index} observation body mismatch")
+                if replayed["observation_sha256"] != value:
+                    raise PlanError(f"trace step {index} replayed sha mismatch")
+            else:
+                if step["observation"] is not None:
+                    raise PlanError(f"trace step {index} failed observation must be null")
+                if step["observation_sha256"] != "":
+                    raise PlanError(f"trace step {index} failed sha must be empty")
+                if not isinstance(step["error"], str) or not step["error"].strip():
+                    raise PlanError(f"trace step {index} failed error must be non-empty")
+                try:
+                    registry.call(step["tool"], step["args"])
+                except Exception as exc:  # noqa: BLE001
+                    actual = f"{type(exc).__name__}: {exc}"
+                else:
+                    raise PlanError(f"trace step {index} was marked failed but replay succeeded")
+                if actual != step["error"]:
+                    raise PlanError(f"trace step {index} replayed failure mismatch")
+        else:
+            final_count += 1
+            if index != len(trace):
+                raise PlanError("final step must be last")
+            if not step["ok"]:
+                raise PlanError("final step must be successful")
+            if step["tool"] is not None or step["args"] != {}:
+                raise PlanError("final step must not carry tool fields")
+            if step["observation"] is not None or step["observation_sha256"] != "":
+                raise PlanError("final step must not carry observation")
+            if step["error"] != "":
+                raise PlanError("final step must not carry error")
+            if not isinstance(step["output"], dict):
+                raise PlanError("final step must carry output")
+            if digest(step["output"]) != digest(_bare_output(checked_output)):
+                raise PlanError("final output does not belong to the confirmed review")
+    if final_count != 1:
+        raise PlanError("plan trace must contain exactly one final step")
+    if success_tools < 1:
+        raise PlanError("plan must contain at least one successful tool call")
     return checked_output
 
 
@@ -174,6 +302,10 @@ def explain_trace(trace: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def planner_request_sha256(draft: dict[str, Any], case: dict[str, Any]) -> str:
+    state = {"step": 1, "tools": ToolRegistry(draft, case).describe(), "trace": []}
+    return digest(planner_messages(draft, state))
+
+
 def dump_trace(trace: list[dict[str, Any]]) -> str:
     return json.dumps(trace, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-

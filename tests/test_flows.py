@@ -103,13 +103,13 @@ def test_edit_of_unknown_candidate_is_rejected(bundle: dict[str, Any]) -> None:
         apply_recommendation_edits(bundle, {"C-09": "任意理由文本，长度需要满足三十个字符以上。"})
 
 
-def test_confirm_marks_and_verifies(bundle: dict[str, Any]) -> None:
-    confirmed = confirm_bundle(bundle)
+def test_confirm_marks_and_verifies(bundle: dict[str, Any], sample_case: dict[str, Any]) -> None:
+    confirmed = confirm_bundle(sample_case, bundle)
     assert confirmed["status"] == "confirmed"
     tampered = json.loads(json.dumps(bundle, ensure_ascii=False))
-    tampered["model"]["summary"] += "追加一句未经验证的内容。"
+    tampered["review"]["summary"] += "追加一句未经验证的内容。"
     with pytest.raises(ModelOutputError, match="不一致"):
-        confirm_bundle(tampered)
+        confirm_bundle(sample_case, tampered)
 
 
 def test_markdown_export(bundle: dict[str, Any]) -> None:
@@ -179,7 +179,7 @@ def test_web_intake_and_review(sample_case: dict[str, Any], synthetic_model: Any
     assert markdown.status_code == 200
     assert "## 五、近似候选复核对照" in markdown.text
 
-    confirmed = client.post("/api/confirm", json={"bundle": bundle})
+    confirmed = client.post("/api/confirm", json={"case": sample_case, "bundle": bundle})
     assert confirmed.status_code == 200
     assert confirmed.json()["status"] == "confirmed"
 
